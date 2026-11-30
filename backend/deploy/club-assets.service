@@ -1,0 +1,21 @@
+[Unit]
+Description=Club Assets API (Django)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/club-assets
+EnvironmentFile=/root/club-assets/.env
+ExecStart=/root/club-assets/.venv/bin/gunicorn clubassets.wsgi:application \
+    --bind 127.0.0.1:8001 \
+    --workers 2 \
+    --timeout 60 \
+    --access-logfile /var/log/club-access.log \
+    --error-logfile /var/log/club-error.log
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=multi-user.target
