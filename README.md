@@ -7,7 +7,7 @@ AI 在这里不是装饰：物品有别名（投影 / 投影机 / projector）�
 ## 结构
 
 ```
-backend/            Django 业务与权限（唯一的写入方）
+backend/            Django 业务与权限（唯一的写入方），含 API 与网页界面
 mcp/                MCP Server（stdio，把两个能力交给 AI）
 dsh-plugin/         dsh web 业务界面（挂 conversation.input.dock）
 dsh-plugin-theme/   外观切换插件（深色 / 浅色 / 跟随系统）
@@ -20,6 +20,17 @@ dsh web 界面 --只读快照--> dsh Agent --MCP--> mcp --HTTP--> Django --SQLit
 ```
 
 界面不接触令牌，所有数据由 dsh 宿主代取。
+
+## 两个入口
+
+同一套数据，两条路径：
+
+| 入口 | 地址 | 说明 |
+|---|---|---|
+| AI 对话 | `http://106.53.72.211/` | 说"我要借投影仪"，Agent 通过 MCP 调后端 |
+| 网页手动 | `http://106.53.72.211/club/` | 服务端渲染，自己点着借、还、审批，完全不经过 AI |
+
+手动界面是后补的：AI 是唯一入口时，网络抖一下、令牌失效一次就没法借东西了。两条通道共用同一套 models 与库存校验，`LoanLog` 记录两边都能看到。
 
 ## 快速开始
 

@@ -1,0 +1,111 @@
+{% extends "assets/base.html" %}
+{% block title %}我的借用 · 社团物资借用{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>我的借用</h1>
+    <p class="sub">这里能看到每张申请的处理进度。已借出的单子用完记得点「归还」，库存会立刻释放给其他人。</p>
+  </div>
+  <a class="btn primary sm" href="{% url 'web_index' %}">去借新物资</a>
+</div>
+
+<div class="stats">
+  <div class="stat">
+    <div class="k">待确认</div>
+    <div class="v {% if stats.pending %}warn{% endif %}">{{ stats.pending }}</div>
+  </div>
+  <div class="stat">
+    <div class="k">已借出未归还</div>
+    <div class="v {% if stats.approved %}ok{% endif %}">{{ stats.approved }}</div>
+  </div>
+  <div class="stat">
+    <div class="k">已逾期</div>
+    <div class="v {% if stats.overdue %}bad{% endif %}">{{ stats.overdue }}</div>
+  </div>
+</div>
+
+<div class="tabs">
+  <a href="{% url 'web_my_loans' %}" class="{% if not status_filter %}on{% endif %}">全部</a>
+  {% for value, label in statuses %}
+    <a href="{% url 'web_my_loans' %}?status={{ value }}"
+       class="{% if status_filter == value %}on{% endif %}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+{% if loans %}
+  <div class="panel">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:56px">单号</th>
+          <th>物资</th>
+          <th style="width:64px">数量</th>
+          <th>用途</th>
+          <th style="width:180px">归还时间</th>
+          <th style="width:92px">状态</th>
+          <th style="width:150px"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in loans %}
+          <tr>
+            <td class="mono">#{{ l.pk }}</td>
+            <td>
+              <div class="t-main">{{ l.item.name }}</div>
+              <div class="t-sub">{{ l.item.location|default:"位置未标注" }}</div>
+            </td>
+            <td class="mono">×{{ l.quantity }}</td>
+            <td>
+              <div>{{ l.purpose }}</div>
+              <div class="t-sub">申请于 {{ l.created_at|date:"m-d H:i" }}</div>
+            </td>
+            <td>
+              <div class="mono">{{ l.due_at|date:"Y-m-d H:i" }}</div>
+              {% if l.is_overdue %}
+                <span class="pill bad">已逾期</span>
+              {% elif l.status == 'approved' %}
+                <div class="t-sub">
+                  {% if l.days_left > 0 %}还有 {{ l.days_left }} 天{% else %}今天到期{% endif %}
+                </div>
+              {% elif l.returned_at %}
+                <div class="t-sub">实际归还 {{ l.returned_at|date:"m-d H:i" }}</div>
+              {% endif %}
+            </td>
+            <td>
+              {% if l.status == 'pending' %}<span class="pill warn">待确认</span>
+              {% elif l.status == 'approved' %}<span class="pill ok">已借出</span>
+              {% elif l.status == 'returned' %}<span class="pill mute">已归还</span>
+              {% elif l.status == 'cancelled' %}<span class="pill mute">已取消</span>
+              {% else %}<span class="pill bad">已拒绝</span>{% endif %}
+            </td>
+            <td class="actions">
+              <a class="btn ghost sm" href="{% url 'web_loan_detail' l.pk %}">详情</a>
+              {% if l.status == 'approved' %}
+                <form method="post" action="{% url 'web_my_loans' %}" style="display:inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="loan_id" value="{{ l.pk }}">
+                  <input type="hidden" name="action" value="return">
+                  <button class="btn ok sm" type="submit">归还</button>
+                </form>
+              {% elif l.status == 'pending' %}
+                <form method="post" action="{% url 'web_my_loans' %}" style="display:inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="loan_id" value="{{ l.pk }}">
+                  <input type="hidden" name="action" value="cancel">
+                  <button class="btn danger sm" type="submit">取消</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="empty">
+    <strong>{% if status_filter %}这个状态下还没有单据{% else %}你还没有借过东西{% endif %}</strong>
+    <a href="{% url 'web_index' %}" style="color:var(--accent)">去物资广场挑一件 →</a>
+  </div>
+{% endif %}
+{% endblock %}

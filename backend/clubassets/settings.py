@@ -78,3 +78,17 @@ LOGGING = {
     'handlers': {'console': {'class': 'logging.StreamHandler'}},
     'root': {'handlers': ['console'], 'level': os.environ.get('DJANGO_LOG_LEVEL', 'INFO')},
 }
+
+# nginx 把本应用挂在 /club/ 子路径下（proxy_pass 已剥掉前缀），
+# 这里让 reverse() / redirect() 生成的链接自动带上该前缀。
+FORCE_SCRIPT_NAME = os.environ.get("DJANGO_SCRIPT_NAME") or None
+
+# ---- 演示账号：登录页一键登录，课程演示用 ----
+# 正式对外使用前请在 .env 里设 DJANGO_DEMO_LOGIN=0 关闭这个入口
+DEMO_LOGIN_ENABLED = env_bool('DJANGO_DEMO_LOGIN', True)
+DEMO_ACCOUNTS = [
+    {'key': 'admin', 'username': 'admin', 'password': 'admin123456',
+     'label': '林晓', 'role': '物资管理员'},
+    {'key': 'member', 'username': 'chenyu', 'password': 'test123456',
+     'label': '陈宇', 'role': '社团成员'},
+]

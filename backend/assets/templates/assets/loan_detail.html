@@ -1,0 +1,78 @@
+{% extends "assets/base.html" %}
+{% block title %}借用单 #{{ loan.pk }} · 社团物资借用{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>借用单 #{{ loan.pk }}</h1>
+    <p class="sub">{{ loan.item.name }} × {{ loan.quantity }} · 申请人 {{ loan.borrower.display_name }}</p>
+  </div>
+  <a class="btn ghost sm" href="{% url 'web_my_loans' %}">← 返回列表</a>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <span>基本信息</span>
+    <span>
+      {% if loan.status == 'pending' %}<span class="pill warn">待确认</span>
+      {% elif loan.status == 'approved' %}<span class="pill ok">已借出</span>
+      {% elif loan.status == 'returned' %}<span class="pill mute">已归还</span>
+      {% elif loan.status == 'cancelled' %}<span class="pill mute">已取消</span>
+      {% else %}<span class="pill bad">已拒绝</span>{% endif %}
+    </span>
+  </div>
+  <div class="panel-body">
+    <dl class="kv">
+      <dt>物资</dt><dd>{{ loan.item.name }}</dd>
+      <dt>数量</dt><dd>{{ loan.quantity }} 件</dd>
+      <dt>用途</dt><dd>{{ loan.purpose }}</dd>
+      <dt>存放位置</dt><dd>{{ loan.item.location|default:"未标注" }}</dd>
+      <dt>借用时间</dt><dd>{{ loan.start_at|date:"Y-m-d H:i" }}</dd>
+      <dt>应还时间</dt>
+      <dd>
+        {{ loan.due_at|date:"Y-m-d H:i" }}
+        {% if loan.is_overdue %}<span class="pill bad" style="margin-left:8px">已逾期</span>{% endif %}
+      </dd>
+      {% if loan.returned_at %}
+        <dt>实际归还</dt><dd>{{ loan.returned_at|date:"Y-m-d H:i" }}</dd>
+      {% endif %}
+      <dt>创建时间</dt><dd>{{ loan.created_at|date:"Y-m-d H:i" }}</dd>
+    </dl>
+
+    {% if loan.status == 'approved' %}
+      <form method="post" action="{% url 'web_my_loans' %}" style="margin-top:20px">
+        {% csrf_token %}
+        <input type="hidden" name="loan_id" value="{{ loan.pk }}">
+        <input type="hidden" name="action" value="return">
+        <button class="btn ok" type="submit">确认归还</button>
+      </form>
+    {% elif loan.status == 'pending' %}
+      <form method="post" action="{% url 'web_my_loans' %}" style="margin-top:20px">
+        {% csrf_token %}
+        <input type="hidden" name="loan_id" value="{{ loan.pk }}">
+        <input type="hidden" name="action" value="cancel">
+        <button class="btn danger" type="submit">取消这张申请</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><span>操作记录</span><span class="hint">共 {{ logs|length }} 条</span></div>
+  <div class="panel-body">
+    {% if logs %}
+      <div class="timeline">
+        {% for log in logs %}
+          <div class="tlane">
+            <div class="t">{{ log.get_action_display }} · {{ log.actor.display_name }}</div>
+            {% if log.detail %}<div class="d">{{ log.detail }}</div>{% endif %}
+            <div class="d">{{ log.created_at|date:"Y-m-d H:i:s" }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="sub">还没有操作记录。</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

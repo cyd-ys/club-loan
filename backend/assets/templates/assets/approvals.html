@@ -1,0 +1,164 @@
+{% extends "assets/base.html" %}
+{% block title %}审批台 · 社团物资借用{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>审批台</h1>
+    <p class="sub">确认借出时系统会扣减库存；拒绝则在单据里留痕。逾期未还的单子会在下方标红。</p>
+  </div>
+  <span class="sub">处理顺序：先确认借出，等对方还回来后再由借用人点「归还」</span>
+</div>
+
+<div class="stats">
+  <div class="stat">
+    <div class="k">待审批</div>
+    <div class="v {% if stats.pending %}warn{% endif %}">{{ stats.pending }}</div>
+  </div>
+  <div class="stat">
+    <div class="k">在外未归还</div>
+    <div class="v {% if stats.approved %}ok{% endif %}">{{ stats.approved }}</div>
+  </div>
+  <div class="stat">
+    <div class="k">已逾期</div>
+    <div class="v {% if stats.overdue %}bad{% endif %}">{{ stats.overdue }}</div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <span>待审批申请</span>
+    <span class="hint">共 {{ pending|length }} 条</span>
+  </div>
+  {% if pending %}
+    <table>
+      <thead>
+        <tr>
+          <th style="width:56px">单号</th>
+          <th style="width:130px">申请人</th>
+          <th>物资</th>
+          <th style="width:64px">数量</th>
+          <th>用途</th>
+          <th style="width:150px">预计归还</th>
+          <th style="width:160px"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in pending %}
+          <tr>
+            <td class="mono">#{{ l.pk }}</td>
+            <td>
+              <div class="t-main">{{ l.borrower.display_name }}</div>
+              <div class="t-sub">{{ l.borrower.department|default:"未填部门" }}</div>
+            </td>
+            <td>
+              <div class="t-main">{{ l.item.name }}</div>
+              <div class="t-sub">当前可借 {{ l.item.available }} / {{ l.item.total }}</div>
+            </td>
+            <td class="mono">×{{ l.quantity }}</td>
+            <td>{{ l.purpose }}</td>
+            <td class="mono">{{ l.due_at|date:"m-d H:i" }}</td>
+            <td class="actions">
+              <form method="post" action="{% url 'web_approvals' %}" style="display:inline">
+                {% csrf_token %}
+                <input type="hidden" name="loan_id" value="{{ l.pk }}">
+                <input type="hidden" name="action" value="reject">
+                <button class="btn danger sm" type="submit">拒绝</button>
+              </form>
+              <form method="post" action="{% url 'web_approvals' %}" style="display:inline">
+                {% csrf_token %}
+                <input type="hidden" name="loan_id" value="{{ l.pk }}">
+                <input type="hidden" name="action" value="approve">
+                <button class="btn ok sm" type="submit">确认借出</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="panel-body" style="text-align:center;color:var(--dim);font-size:13px">
+      暂时没有待审批的申请。
+    </div>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <span>在外未归还</span>
+    <span class="hint">共 {{ approved|length }} 条</span>
+  </div>
+  {% if approved %}
+    <table>
+      <thead>
+        <tr>
+          <th style="width:56px">单号</th>
+          <th>借用人</th>
+          <th>物资</th>
+          <th style="width:64px">数量</th>
+          <th style="width:150px">应还时间</th>
+          <th style="width:110px">状态</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in approved %}
+          <tr>
+            <td class="mono">#{{ l.pk }}</td>
+            <td>{{ l.borrower.display_name }}</td>
+            <td>{{ l.item.name }}</td>
+            <td class="mono">×{{ l.quantity }}</td>
+            <td class="mono">{{ l.due_at|date:"Y-m-d H:i" }}</td>
+            <td>
+              {% if l.is_overdue %}<span class="pill bad">已逾期</span>
+              {% else %}<span class="pill ok">借出中</span>{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="panel-body" style="text-align:center;color:var(--dim);font-size:13px">
+      所有物资都已归位。
+    </div>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <div class="panel-head"><span>最近处理记录</span><span class="hint">最近 20 条</span></div>
+  {% if recent %}
+    <table>
+      <thead>
+        <tr>
+          <th style="width:56px">单号</th>
+          <th>借用人</th>
+          <th>物资</th>
+          <th style="width:64px">数量</th>
+          <th style="width:96px">结果</th>
+          <th style="width:140px">时间</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in recent %}
+          <tr>
+            <td class="mono">#{{ l.pk }}</td>
+            <td>{{ l.borrower.display_name }}</td>
+            <td>{{ l.item.name }}</td>
+            <td class="mono">×{{ l.quantity }}</td>
+            <td>
+              {% if l.status == 'returned' %}<span class="pill mute">已归还</span>
+              {% elif l.status == 'cancelled' %}<span class="pill mute">已取消</span>
+              {% elif l.status == 'rejected' %}<span class="pill bad">已拒绝</span>
+              {% else %}<span class="pill info">{{ l.get_status_display }}</span>{% endif %}
+            </td>
+            <td class="mono">{% if l.returned_at %}{{ l.returned_at|date:"m-d H:i" }}{% else %}{{ l.created_at|date:"m-d H:i" }}{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="panel-body" style="text-align:center;color:var(--dim);font-size:13px">
+      还没有处理记录。
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

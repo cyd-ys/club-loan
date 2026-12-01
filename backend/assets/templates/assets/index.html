@@ -1,0 +1,191 @@
+{% extends "assets/base.html" %}
+{% block title %}物资广场 · 社团物资借用{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>物资广场</h1>
+    <p class="sub">
+      {% if member %}
+        你好，{{ member.display_name }}。挑选物资、填写用途和归还时间即可提交，管理员确认后取用。
+      {% else %}
+        共 {{ items|length }} 类物资可借。登录后即可提交借用申请。
+      {% endif %}
+    </p>
+  </div>
+  {% if my_open %}
+    <a class="btn ghost sm" href="{% url 'web_my_loans' %}">进行中 {{ my_open }} 单 →</a>
+  {% endif %}
+</div>
+
+<div class="toolbar">
+  <div class="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
+    </svg>
+    <input type="search" id="q" placeholder="搜索物资名称或别名，例如：投影仪 / 音响 / 排插" autocomplete="off">
+  </div>
+  <div class="chips" id="chips">
+    <button class="chipbtn on" data-cat="">全部</button>
+    {% for c in categories %}
+      <button class="chipbtn" data-cat="{{ c }}">{{ c }}</button>
+    {% endfor %}
+  </div>
+</div>
+
+{% if items %}
+  <div class="grid" id="grid">
+    {% for i in items %}
+      <article class="card" data-key="{{ i.name }} {{ i.aliases }}" data-cat="{{ i.category }}">
+        <div class="card-top">
+          <h3>{{ i.name }}</h3>
+          {% if i.status == 'available' %}
+            <span class="pill ok">可借</span>
+          {% else %}
+            <span class="pill bad">停借</span>
+          {% endif %}
+        </div>
+        <p class="meta">{{ i.category|default:"未分类" }}{% if i.location %} · {{ i.location }}{% endif %}</p>
+        <div class="stock">
+          <span class="num">{{ i.available }}</span>
+          <span class="of">/ {{ i.total }} 件可借</span>
+        </div>
+        {% if i.note %}<p class="note">{{ i.note }}</p>{% endif %}
+        <button class="btn primary js-borrow"
+                data-id="{{ i.pk }}" data-name="{{ i.name }}" data-avail="{{ i.available }}"
+                {% if i.available == 0 or i.status != 'available' %}disabled{% endif %}>
+          {% if i.status != 'available' %}已停借
+          {% elif i.available == 0 %}暂无库存
+          {% else %}申请借用{% endif %}
+        </button>
+      </article>
+    {% endfor %}
+  </div>
+  <div class="empty" id="noresult" hidden>
+    <strong>没有匹配的物资</strong>
+    换个关键词试试，或者清空筛选条件。
+  </div>
+{% else %}
+  <div class="empty">
+    <strong>还没有录入物资</strong>
+    请联系物资管理员先在后台添加。
+  </div>
+{% endif %}
+
+<div class="modal" id="modal" hidden>
+  <div class="sheet">
+    <div class="sheet-head">
+      <h3>借用 · <span id="m-name">物资</span></h3>
+      <button class="x" type="button" id="m-close">&times;</button>
+    </div>
+    {% if member %}
+    <form method="post" action="{% url 'web_index' %}">
+      {% csrf_token %}
+      <input type="hidden" name="item_id" id="m-item">
+      <div class="field">
+        <label for="m-qty">借用数量</label>
+        <input type="number" name="quantity" id="m-qty" min="1" value="1" required>
+        <div class="tip" id="m-tip"></div>
+      </div>
+      <div class="field">
+        <label for="m-purpose">借用用途</label>
+        <input type="text" name="purpose" id="m-purpose" maxlength="128"
+               placeholder="例如：迎新晚会现场扩音" required>
+      </div>
+      <div class="field">
+        <label for="m-due">预计归还时间</label>
+        <input type="datetime-local" name="due_at" id="m-due" required>
+      </div>
+      <div class="sheet-foot">
+        <button class="btn ghost" type="button" id="m-cancel">再想想</button>
+        <button class="btn primary" type="submit">提交申请</button>
+      </div>
+    </form>
+    {% else %}
+      <p class="sub" style="margin-bottom:18px">提交借用申请需要先登录。</p>
+      <div class="sheet-foot">
+        <a class="btn ghost" href="{% url 'web_register' %}">注册</a>
+        <a class="btn primary" href="{% url 'web_login' %}">去登录</a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var q = document.getElementById('q');
+  var grid = document.getElementById('grid');
+  var noresult = document.getElementById('noresult');
+  var chips = document.getElementById('chips');
+  var cat = '';
+
+  function apply() {
+    if (!grid) return;
+    var kw = (q.value || '').trim().toLowerCase();
+    var shown = 0;
+    Array.prototype.forEach.call(grid.querySelectorAll('.card'), function (card) {
+      var matchKw = !kw || (card.dataset.key || '').toLowerCase().indexOf(kw) > -1;
+      var matchCat = !cat || card.dataset.cat === cat;
+      var ok = matchKw && matchCat;
+      card.hidden = !ok;
+      if (ok) shown++;
+    });
+    if (noresult) noresult.hidden = shown > 0;
+  }
+
+  if (q) q.addEventListener('input', apply);
+  if (chips) {
+    chips.addEventListener('click', function (e) {
+      var b = e.target.closest('.chipbtn');
+      if (!b) return;
+      Array.prototype.forEach.call(chips.querySelectorAll('.chipbtn'), function (x) {
+        x.classList.remove('on');
+      });
+      b.classList.add('on');
+      cat = b.dataset.cat || '';
+      apply();
+    });
+  }
+
+  var modal = document.getElementById('modal');
+  var itemInput = document.getElementById('m-item');
+  var nameEl = document.getElementById('m-name');
+  var qty = document.getElementById('m-qty');
+  var tip = document.getElementById('m-tip');
+  var due = document.getElementById('m-due');
+
+  function open(card) {
+    if (!modal) return;
+    if (itemInput) itemInput.value = card.dataset.id;
+    if (nameEl) nameEl.textContent = card.dataset.name;
+    var avail = parseInt(card.dataset.avail, 10) || 1;
+    if (qty) { qty.max = avail; qty.value = 1; }
+    if (tip) tip.textContent = '当前可借 ' + avail + ' 件';
+    if (due && !due.value) {
+      var d = new Date();
+      d.setDate(d.getDate() + 1);
+      d.setHours(18, 0, 0, 0);
+      var p = function (n) { return (n < 10 ? '0' : '') + n; };
+      due.value = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
+        + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+    }
+    modal.hidden = false;
+  }
+
+  function close() { if (modal) modal.hidden = true; }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.js-borrow');
+    if (b) { open(b); return; }
+    if (e.target.closest('#m-close') || e.target.closest('#m-cancel')) { close(); return; }
+    if (e.target === modal) close();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') close();
+  });
+})();
+</script>
+{% endblock %}

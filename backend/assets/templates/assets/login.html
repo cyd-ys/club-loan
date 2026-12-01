@@ -1,0 +1,46 @@
+{% extends "assets/base.html" %}
+{% block title %}登录 · 社团物资借用{% endblock %}
+
+{% block content %}
+<div class="auth">
+  <h1>登录</h1>
+  <p class="sub">用社团账号登录，自己借东西、还东西</p>
+  <form method="post" action="{% url 'web_login' %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.GET.next|default:'' }}">
+    {% if error %}<div class="err">{{ error }}</div>{% endif %}
+    <div class="field">
+      <label for="username">账号</label>
+      <input type="text" id="username" name="username" autocomplete="username" required autofocus>
+    </div>
+    <div class="field">
+      <label for="password">密码</label>
+      <input type="password" id="password" name="password" autocomplete="current-password" required>
+    </div>
+    <button class="btn primary" type="submit">登录</button>
+  </form>
+
+  {% if demo_accounts %}
+    <div class="demo">
+      <p class="demo-title">演示账号一键登录</p>
+      {% for d in demo_accounts %}
+        <form method="post" action="{% url 'web_login' %}">
+          {% csrf_token %}
+          <input type="hidden" name="demo_key" value="{{ d.key }}">
+          <button class="demo-btn" type="submit">
+            <span class="demo-avatar">{{ d.label|slice:":1" }}</span>
+            <span class="demo-txt">
+              <span class="demo-name">{{ d.label }}</span>
+              <span class="demo-role"> · {{ d.role }}</span>
+            </span>
+            <span class="demo-role">进入 →</span>
+          </button>
+        </form>
+      {% endfor %}
+      <p class="demo-tip">仅用于课程演示，点一下直接进入，不需要输密码</p>
+    </div>
+  {% endif %}
+
+  <p class="alt">还没有账号？<a href="{% url 'web_register' %}">注册一个</a></p>
+</div>
+{% endblock %}

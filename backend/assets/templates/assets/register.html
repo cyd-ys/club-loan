@@ -1,0 +1,46 @@
+{% extends "assets/base.html" %}
+{% block title %}注册 · 社团物资借用{% endblock %}
+
+{% block content %}
+<div class="auth">
+  <h1>注册社团账号</h1>
+  <p class="sub">注册后即可提交借用申请</p>
+  <form method="post" action="{% url 'web_register' %}">
+    {% csrf_token %}
+    {% if error %}<div class="err">{{ error }}</div>{% endif %}
+    <div class="field">
+      <label for="username">登录账号</label>
+      <input type="text" id="username" name="username" value="{{ form.username }}"
+             autocomplete="username" minlength="3" required autofocus>
+      <div class="tip">至少 3 个字符，登录时使用</div>
+    </div>
+    <div class="field">
+      <label for="display_name">姓名</label>
+      <input type="text" id="display_name" name="display_name" value="{{ form.display_name }}"
+             maxlength="32" placeholder="例如：陈宇">
+    </div>
+    <div class="field">
+      <label for="department">部门（选填）</label>
+      <input type="text" id="department" name="department" value="{{ form.department }}"
+             maxlength="32" placeholder="例如：宣传部">
+    </div>
+    <div class="field">
+      <label for="phone">手机号（选填）</label>
+      <input type="text" id="phone" name="phone" value="{{ form.phone }}" maxlength="20">
+    </div>
+    <div class="field">
+      <label for="password">密码</label>
+      <input type="password" id="password" name="password"
+             autocomplete="new-password" minlength="6" required>
+      <div class="tip">至少 6 位</div>
+    </div>
+    <div class="field">
+      <label for="password2">再输一次密码</label>
+      <input type="password" id="password2" name="password2"
+             autocomplete="new-password" minlength="6" required>
+    </div>
+    <button class="btn primary" type="submit">注册并登录</button>
+  </form>
+  <p class="alt">已经有账号了？<a href="{% url 'web_login' %}">直接登录</a></p>
+</div>
+{% endblock %}
